@@ -381,7 +381,8 @@ $('#sync').addEventListener('click',()=>{F.estado='activos'});
 render();
 
 // ---------- versión visible en la esquina ----------
-function mostrarVersion(v){if(!v)return;let e=document.getElementById('verApp');if(!e){e=document.createElement('div');e.id='verApp';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#888;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:6px;pointer-events:none;z-index:50';document.body.appendChild(e)}e.textContent='v'+v}
+function mostrarVersion(v){if(!v)return;let e=document.getElementById('verApp');if(!e){e=document.createElement('div');e.id='verApp';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#888;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:6px;pointer-events:none;z-index:50';document.body.appendChild(e)}e.dataset.v=v;e.textContent='v'+v+(e.dataset.st?' · '+e.dataset.st:'')}
+function estadoAct(t){const e=document.getElementById('verApp');if(!e)return;e.dataset.st=t||'';mostrarVersion(e.dataset.v)}
 if(window.APP_VERSION)mostrarVersion(window.APP_VERSION);
 
 // ---------- aviso de versión nueva (solo en el celular) ----------

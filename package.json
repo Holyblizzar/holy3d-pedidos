@@ -1,7 +1,7 @@
 {
   "name": "holy3d-pedidos",
   "productName": "Holy3D Pedidos",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Pedidos, clientes, gastos y rendimiento de Holy3D",
   "main": "main.js",
   "author": "Holy3D",

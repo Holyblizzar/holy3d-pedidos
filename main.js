@@ -30,10 +30,25 @@ function crearVentana() {
   });
 }
 
+// muestra el estado de la actualización en la esquina de la app
+function avisar(texto) {
+  if (!win) return;
+  win.webContents.executeJavaScript(`window.estadoAct && estadoAct(${JSON.stringify(texto)})`).catch(() => {});
+}
+
 function buscarActualizaciones() {
   if (!app.isPackaged) return;
   autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  let lista = false;
+  let ultima = 0;
+  autoUpdater.on('checking-for-update', () => avisar('buscando actualización…'));
+  autoUpdater.on('update-not-available', () => avisar(''));
+  autoUpdater.on('update-available', (info) => avisar(`bajando la ${info.version}…`));
+  autoUpdater.on('download-progress', (p) => avisar(`bajando actualización ${Math.round(p.percent)}%`));
   autoUpdater.on('update-downloaded', async (info) => {
+    lista = true;
+    avisar(`la ${info.version} se instala al reiniciar`);
     const r = await dialog.showMessageBox(win, {
       type: 'info',
       buttons: ['Reiniciar ahora', 'Más tarde'],
@@ -42,11 +57,17 @@ function buscarActualizaciones() {
       message: `Hay una versión nueva (${info.version}).`,
       detail: 'Se instala al reiniciar el programa. Si elegís "Más tarde", se instala sola la próxima vez que lo cierres.'
     });
-    if (r.response === 0) autoUpdater.quitAndInstall();
+    if (r.response === 0) autoUpdater.quitAndInstall(true, true);
   });
-  autoUpdater.on('error', () => {}); // sin internet: sigue funcionando igual
-  autoUpdater.checkForUpdates().catch(() => {});
-  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
+  autoUpdater.on('error', () => avisar('')); // sin internet: sigue funcionando igual
+  const buscar = () => {
+    if (lista || Date.now() - ultima < 10 * 60 * 1000) return;
+    ultima = Date.now();
+    autoUpdater.checkForUpdates().catch(() => {});
+  };
+  buscar();
+  setInterval(buscar, 30 * 60 * 1000); // cada media hora
+  win.on('focus', buscar); // y cada vez que volvés al programa (como mucho cada 10 minutos)
 }
 
 if (!app.requestSingleInstanceLock()) {
