@@ -24,6 +24,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px so
 nav{display:flex;gap:4px;overflow-x:auto;flex:1}
 nav a{flex:none;padding:10px 14px;border-radius:10px;color:var(--mute);text-decoration:none;font-weight:600}
 nav a.on{background:var(--ink);color:var(--bg)}
+@media(max-width:700px){header{gap:8px 12px}.logo img{height:46px}#sync{margin-left:auto}nav{order:3;flex-basis:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}nav a{text-align:center;padding:9px 4px;font-size:15px}}
 #sync{font-size:13px;color:var(--mute);text-decoration:none;white-space:nowrap}#sync.pend{color:var(--warn);font-weight:600}
 main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 80px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{flex:1}
@@ -386,10 +387,13 @@ function estadoAct(t){const e=document.getElementById('verApp');if(!e)return;e.d
 if(window.APP_VERSION)mostrarVersion(window.APP_VERSION);
 
 // ---------- aviso de versión nueva (solo en el celular) ----------
-if(window.APP_VERSION&&/android/i.test(navigator.userAgent)){fetch('https://api.github.com/repos/Holyblizzar/holy3d-pedidos/releases/latest').then(r=>r.json()).then(j=>{
+if(window.APP_VERSION&&/android/i.test(navigator.userAgent)){let ult=0;
+  const chequear=()=>{if(document.getElementById('updApk')||Date.now()-ult<20*60*1000)return;ult=Date.now();
+  fetch('https://api.github.com/repos/Holyblizzar/holy3d-pedidos/releases/latest',{cache:'no-store'}).then(r=>r.json()).then(j=>{
   const v=String(j.tag_name||'').replace(/^v/,'');const n=s=>s.split('.').map(Number);const a=n(v),b=n(String(window.APP_VERSION));let c=0;for(let i=0;i<3&&!c;i++)c=(a[i]||0)-(b[i]||0);
-  const apk=(j.assets||[]).find(x=>/\.apk$/i.test(x.name));
-  if(c>0&&apk&&/^https:\/\//.test(apk.browser_download_url)){const d=document.createElement('a');d.href=apk.browser_download_url;d.target='_blank';d.rel='noopener';d.className='upd';d.textContent='Hay una versión nueva ('+v+'). Tocá acá para descargarla e instalarla';document.body.prepend(d)}}).catch(()=>{})}
+  const apk=(j.assets||[]).find(x=>x.name==='Holy3D-Pedidos.apk')||(j.assets||[]).find(x=>/\.apk$/i.test(x.name));
+  if(c>0&&apk&&/^https:\/\//.test(apk.browser_download_url)&&!document.getElementById('updApk')){const d=document.createElement('a');d.id='updApk';d.href=apk.browser_download_url;d.target='_blank';d.rel='noopener';d.className='upd';d.textContent='Hay una versión nueva ('+v+'). Tocá acá para descargarla e instalarla';document.body.prepend(d)}}).catch(()=>{ult=0})};
+  chequear();setInterval(chequear,30*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chequear()})}
 // ---------- datos: planilla de Google (Apps Script) ----------
 const subs={};let last={};
 async function getHist(){if(!HFILE)throw new Error('elegí el archivo historial.json');return HFILE}
