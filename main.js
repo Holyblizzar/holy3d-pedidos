@@ -16,6 +16,13 @@ function crearVentana() {
     webPreferences: { contextIsolation: true, sandbox: true }
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  // versión en el título de la ventana y en la esquina de la app
+  const titulo = 'Holy3D Pedidos ' + app.getVersion();
+  win.setTitle(titulo);
+  win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle(titulo); });
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.executeJavaScript(`window.mostrarVersion && mostrarVersion(${JSON.stringify(app.getVersion())})`).catch(() => {});
+  });
   // los links a otras páginas se abren en el navegador
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);

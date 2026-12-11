@@ -216,11 +216,13 @@ async function importar(btn){btn.disabled=true;btn.textContent='Preparando…';
     await escribirTodo(it,x=>{n=x;prog()});
     importando=false;await afterImport();sync('Historial cargado');render()}catch(e){importando=false;btn.disabled=false;btn.textContent='Reintentar';sync('No se pudo cargar: '+e.message);render()}}
 const resumenItems=o=>(o.items||[]).map(i=>i.cant+'× '+i.nombre).join(', ');
+// orden: primero los que faltan hacer, después los listos sin cobrar del todo, después el resto
+const grupoOrden=o=>o.estado==='pedido'||o.estado==='produccion'?0:o.estado==='listo'&&tot(o).pago!=='total'?1:2;
 function vPedidos(){
   const q=F.q.toLowerCase();
   let L=O.filter(o=>F.estado==='todos'||(F.estado==='activos'?!['entregado','cancelado'].includes(o.estado)||tot(o).saldo>0&&o.estado!=='cancelado':o.estado===F.estado))
    .filter(o=>F.pago==='todos'||tot(o).pago===F.pago).filter(o=>!q||(o.cliente+' '+resumenItems(o)+' '+o.num+' '+(o.nota||'')).toLowerCase().includes(q))
-   .sort((a,b)=>b.num-a.num);
+   .sort((a,b)=>grupoOrden(a)-grupoOrden(b)||b.num-a.num);
   return `<div class="row"><h2>Pedidos</h2><span class="sp"></span><button data-a="csv">Copiar como planilla</button><button class="pri" data-a="nuevo">+ Nuevo pedido</button></div>
   <div class="row" style="margin:16px 0 6px"><div class="chips">${[['activos','Pendientes'],...ESTADOS.map(e=>[e[0],e[1]]),['todos','Todos']].map(([k,n])=>`<button class="${F.estado===k?'on':''}" data-a="fe" data-k="${k}">${n}</button>`).join('')}</div></div>
   <div class="row" style="margin-bottom:14px"><div class="chips">${[['todos','Cualquier pago'],['sin','Sin pago'],['parcial','Seña / parcial'],['total','Pagado']].map(([k,n])=>`<button class="${F.pago===k?'on':''}" data-a="fp" data-k="${k}">${n}</button>`).join('')}</div><span class="sp"></span><input id="q" placeholder="Buscar cliente o producto" value="${esc(F.q)}" style="max-width:280px"></div>
@@ -377,6 +379,10 @@ $('#ov').addEventListener('click',ev=>{if(ev.target.id==='ov')closeOv()});
 addEventListener('hashchange',render);
 $('#sync').addEventListener('click',()=>{F.estado='activos'});
 render();
+
+// ---------- versión visible en la esquina ----------
+function mostrarVersion(v){if(!v)return;let e=document.getElementById('verApp');if(!e){e=document.createElement('div');e.id='verApp';e.style.cssText='position:fixed;right:8px;bottom:6px;font-size:11px;color:#888;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:6px;pointer-events:none;z-index:50';document.body.appendChild(e)}e.textContent='v'+v}
+if(window.APP_VERSION)mostrarVersion(window.APP_VERSION);
 
 // ---------- aviso de versión nueva (solo en el celular) ----------
 if(window.APP_VERSION&&/android/i.test(navigator.userAgent)){fetch('https://api.github.com/repos/Holyblizzar/holy3d-pedidos/releases/latest').then(r=>r.json()).then(j=>{
