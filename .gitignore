@@ -1,0 +1,10 @@
+node_modules/
+dist/
+historial.json
+Codigo.gs
+android-app/node_modules/
+android-app/www/
+android-app/android/
+android-app/assets/
+android-app/*.apk
+android-app/*.keystore

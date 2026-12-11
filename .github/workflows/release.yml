@@ -1,0 +1,116 @@
+name: Publicar versión
+
+# Se publica una versión nueva cada vez que cambia "version" en package.json:
+# instalador de Windows (.exe, con actualización automática) y app de Android (.apk).
+on:
+  push:
+    branches: [main]
+    paths: ['package.json', '.github/workflows/release.yml', 'android-app/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      nueva: ${{ steps.v.outputs.nueva }}
+      falta_apk: ${{ steps.v.outputs.falta_apk }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> $GITHUB_OUTPUT
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "nueva=no" >> $GITHUB_OUTPUT
+            if gh release view "v$V" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -q '\.apk$'; then echo "falta_apk=no" >> $GITHUB_OUTPUT; else echo "falta_apk=si" >> $GITHUB_OUTPUT; fi
+          else
+            echo "nueva=si" >> $GITHUB_OUTPUT
+            echo "falta_apk=si" >> $GITHUB_OUTPUT
+          fi
+
+  windows:
+    needs: ver
+    if: needs.ver.outputs.nueva == 'si'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Crear la etiqueta y el borrador de la versión
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=${{ needs.ver.outputs.version }}
+          git tag -f "v$V" && git push -f origin "v$V"
+          gh release create "v$V" --draft --title "v$V" --notes "Versión $V"
+      - run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar la versión
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v${{ needs.ver.outputs.version }}" --draft=false --latest
+
+  android:
+    needs: [ver, windows]
+    if: always() && needs.ver.outputs.falta_apk == 'si' && (needs.windows.result == 'success' || needs.windows.result == 'skipped')
+    runs-on: ubuntu-latest
+    env:
+      V: ${{ needs.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Preparar la app
+        working-directory: android-app
+        run: |
+          npm install
+          mkdir -p www && cp -r ../app/* www/
+          echo "window.APP_VERSION='$V';" > www/version.js
+          sed -i 's|width=device-width,initial-scale=1|width=device-width,initial-scale=1,viewport-fit=cover|' www/index.html
+          npx cap add android
+          mkdir -p assets && cp icon.png assets/icon.png && cp icon.png assets/icon-only.png
+          npx @capacitor/assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff' || echo "sin íconos generados"
+          IFS=. read -r A B C <<< "$V"
+          CODE=$((A*10000 + B*100 + C))
+          sed -i -E "s/versionCode [0-9]+/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$V\"/" android/app/build.gradle
+      - name: Armar el APK
+        working-directory: android-app/android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk alineado.apk
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > firma.keystore
+          else
+            echo "::warning::Falta el secreto ANDROID_KEYSTORE: se firma con una clave temporal (para actualizar habrá que desinstalar antes)."
+            KS_PASS=temporal
+            keytool -genkeypair -keystore firma.keystore -storetype PKCS12 -alias holy3d -keyalg RSA -keysize 2048 -validity 10000 -storepass $KS_PASS -keypass $KS_PASS -dname "CN=Holy3D"
+          fi
+          $BT/apksigner sign --ks firma.keystore --ks-pass "pass:$KS_PASS" --ks-key-alias holy3d --key-pass "pass:$KS_PASS" --out "../Holy3D-Pedidos-$V.apk" alineado.apk
+          rm -f firma.keystore
+          cp "../Holy3D-Pedidos-$V.apk" ../Holy3D-Pedidos.apk
+      - name: Subir el APK a la versión
+        working-directory: android-app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "v$V" "Holy3D-Pedidos-$V.apk" Holy3D-Pedidos.apk --clobber --repo "$GITHUB_REPOSITORY"
