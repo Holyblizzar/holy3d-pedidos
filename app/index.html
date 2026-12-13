@@ -295,6 +295,10 @@ function showPS(inp){const s=inp.nextElementSibling;const L=buscarProd(inp.value
 async function guardarPedido(){readPedido();const o=E;
   if(!o.cliente){$('#err').textContent='Falta el cliente.';return}
   o.items=o.items.filter(i=>i.nombre.trim()&&i.cant>0);if(!o.items.length){$('#err').textContent='Agregá al menos un producto.';return}
+  // los productos nuevos escritos a mano se suman solos a la lista de Productos
+  o.items.forEach(i=>{if(i.prodId&&prod(i.prodId))return;let p=P.find(x=>norm(x.nombre)===norm(i.nombre));
+    if(!p){if(!(i.precio>0))return;p={id:'p'+uid(),nombre:i.nombre.trim(),cat:'',precio:Math.round(i.precio),costo:+i.costo||0,escalones:[],nota:'Agregado desde un pedido'};P.push(p);save('productos',p)}
+    i.prodId=p.id;if(Math.abs(precioPara(p,i.cant)-i.precio)<=.5)i.manual=false});
   let c=C.find(c=>c.nombre.toLowerCase()===o.cliente.toLowerCase());
   if(!c){c={id:'c'+uid(),nombre:o.cliente,tel:'',ig:'',nota:''};C.push(c);save('clientes',c)}
   o.clienteId=c.id;o.cliente=c.nombre;delete o._nuevo;o.actualizado=new Date().toISOString();
